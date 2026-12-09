@@ -1,0 +1,1 @@
+INSERT INTO [User] (id, role, name, email, phone, passwordHash, status) VALUES ('user-super-001', 'SUPER_ADMIN', 'Super User', 'jm6120346@gmail.com', NULL, '\$2b\$14\$eITmk6dIJGK3VmY8oljQxuFF.KdqGwPH/GE.3Q3j7.EIFR0S.q8pq', 'ACTIVE');

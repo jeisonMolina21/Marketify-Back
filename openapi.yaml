@@ -1,0 +1,788 @@
+openapi: 3.1.0
+info:
+  title: Marketify API
+  version: 1.0.0
+  description: API REST para la plataforma Marketify - catálogo, búsqueda, autenticación, pagos y logística
+  contact:
+    name: Marketify Team
+    email: equipo@marketify.co
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Servidor de desarrollo local
+  - url: https://api.marketify.co/v1
+    description: Servidor de producción
+
+paths:
+  /health:
+    get:
+      summary: Verificar estado del servidor
+      responses:
+        '200':
+          description: Servidor OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /api/v1/products:
+    get:
+      summary: Listar productos con filtros
+      operationId: listProducts
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: store
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: domain
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Lista de productos con paginación
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProductSummary'
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                      totalPages:
+                        type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    post:
+      summary: Crear producto (admin)
+      operationId: createProduct
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/requestBodies/ProductCreate'
+      responses:
+        '201':
+          description: Producto creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/products/{id}:
+    get:
+      summary: Obtener producto por ID
+      operationId: getProduct
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle del producto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetail'
+        '404':
+          description: Producto no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/stores:
+    get:
+      summary: Listar tiendas activas
+      operationId: listStores
+      responses:
+        '200':
+          description: Lista de tiendas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StoreSummary'
+
+  /api/v1/categories:
+    get:
+      summary: Listar categorías con conteo de productos
+      operationId: listCategories
+      responses:
+        '200':
+          description: Lista de categorías
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CategorySummary'
+
+  /api/v1/search:
+    get:
+      summary: Búsqueda federada con filtros
+      operationId: searchProducts
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: store
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: onlyInStock
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: priceRange
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: integer
+            collectionFormat: multi
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [relevance, price_asc, price_desc, rating]
+      responses:
+        '200':
+          description: Resultados de búsqueda
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResults'
+        '400':
+          description: Parámetros inválidos
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/delivery/quotes:
+    post:
+      summary: Cotizar envío para carrito
+      operationId: quoteDelivery
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/requestBodies/DeliveryQuote'
+      responses:
+        '200':
+          description: Cotizaciones de envío
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryQuotes'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/register:
+    post:
+      summary: Registrar nuevo usuario
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/requestBodies/UserRegister'
+      responses:
+        '201':
+          description: Usuario registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '409':
+          description: Correo ya registrado
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/login:
+    post:
+      summary: Iniciar sesión
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/requestBodies/UserLogin'
+      responses:
+        '200':
+          description: Login exitoso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserToken'
+        '401':
+          description: Credenciales inválidas
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/me:
+    get:
+      summary: Obtener perfil del usuario actual
+      operationId: getMe
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Perfil del usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDetail'
+        '401':
+          description: No autorizado
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+
+    ProductSummary:
+      type: object
+      required: [id, name, price, inStock]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        subtitle:
+          type: string
+        price:
+          type: integer
+        originalPrice:
+            type: integer
+            nullable: true
+        inStock:
+          type: boolean
+        slug:
+          type: string
+
+    ProductDetail:
+      type: object
+      required: [id, name, price, category, store]
+      properties:
+        id:
+          type: string
+        sku:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        subtitle:
+          type: string
+        description:
+          type: string
+        brand:
+          type: string
+        category:
+            $ref: '#/components/schemas/CategorySummary'
+        store:
+            $ref: '#/components/schemas/StoreSummary'
+        domain:
+          type: string
+        price:
+          type: integer
+        originalPrice:
+            type: integer
+            nullable: true
+        currency:
+          type: string
+          default: "COP"
+        status:
+          type: string
+        isHeavyItem:
+          type: boolean
+        rating:
+          type: number
+        reviewsCount:
+          type: integer
+        stockCount:
+          type: integer
+        lowStockThreshold:
+          type: integer
+        viewCount:
+          type: integer
+        deliveryTimeEstimate:
+          type: string
+        badge:
+          type: string
+        image:
+          type: string
+        colors:
+          type: string
+        specs:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+        orderItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItemSummary'
+
+    StoreSummary:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        storeOrigin:
+          type: string
+        url:
+          type: string
+        commissionRate:
+            type: number
+            format: double
+
+    CategorySummary:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        parentId:
+          type: string
+        domain:
+          type: string
+        productCount:
+          type: integer
+
+    SearchResults:
+      type: object
+      required: [query, totalHits, results]
+      properties:
+        query:
+          type: string
+        entities:
+          $ref: '#/components/schemas/ExtractedEntities'
+        totalHits:
+          type: integer
+        tookMs:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchResultItem'
+        facets:
+          $ref: '#/components/schemas/SearchFacets'
+        suggestions:
+          type: array
+          items:
+            type: string
+        correction:
+          type: string
+
+    SearchResultItem:
+      type: object
+      required: [id, name, price, relevanceScore]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        subtitle:
+          type: string
+        price:
+          type: integer
+        originalPrice:
+            type: integer
+            nullable: true
+        inStock:
+          type: boolean
+        relevanceScore:
+          type: number
+        brand:
+          type: string
+        store:
+            type: string
+            format: string
+
+    ExtractedEntities:
+      type: object
+      properties:
+        rawQuery:
+          type: string
+        normalizedQuery:
+          type: string
+        detectedDomain:
+          type: string
+        domainLabel:
+          type: string
+        detectedBrand:
+          type: string
+        detectedAttributes:
+          type: array
+          items:
+            type: string
+        priceLimit:
+          $ref: '#/components/schemas/PriceLimit'
+        isHeavyFreight:
+          type: boolean
+        confidence:
+          type: number
+
+    PriceLimit:
+      type: object
+      properties:
+        min:
+          type: integer
+          nullable: true
+        max:
+          type: integer
+          nullable: true
+
+    DeliveryQuote:
+      type: object
+      required: [id, provider, serviceName, cost, distanceKm, estimatedMinutes, estimatedTimeText, expiresAt]
+      properties:
+        id:
+          type: string
+        provider:
+          type: string
+        serviceName:
+          type: string
+        vehicleType:
+          type: string
+        cost:
+          type: integer
+        distanceKm:
+          type: number
+        estimatedMinutes:
+          type: integer
+        estimatedTimeText:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+
+    DeliveryQuotes:
+      type: object
+      required: [quotes]
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryQuote'
+        expiresAt:
+          type: string
+          format: date-time
+
+    UserRegister:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 80
+        email:
+          type: string
+          format: email
+          maxLength: 160
+        phone:
+          type: string
+          maxLength: 20
+          nullable: true
+
+    UserLogin:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 160
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+
+    UserResponse:
+      type: object
+      required: [user, token]
+      properties:
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        token:
+          type: string
+
+    UserSummary:
+      type: object
+      required: [id, role, name, email]
+      properties:
+        id:
+          type: string
+        role:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+            nullable: true
+        status:
+          type: string
+
+    UserDetail:
+      type: object
+      required: [user, store]
+      properties:
+        user:
+          $ref: '#/components/schemas/UserDetailData'
+        store:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            slug: { type: string }
+
+    UserDetailData:
+      type: object
+      required: [id, role, name, email, phone, status]
+      properties:
+        id:
+          type: string
+        role:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+            nullable: true
+        status:
+          type: string
+        store:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            slug: { type: string }
+
+    UserToken:
+      type: object
+      required: [user, token]
+      properties:
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        token:
+          type: string
+
+    TokenPayload:
+      type: object
+      properties:
+        sub:
+          type: string
+        role:
+          type: string
+        storeId:
+          type: string
+
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+
+    PageInfo:
+      type: object
+      properties:
+        previousPage:
+          type: integer
+            nullable: true
+        nextPage:
+          type: integer
+            nullable: true
+
+    SortByOptions:
+      type: string
+      enum: [relevance, price_asc, price_desc, rating]
+
+    CtaButton:
+      type: object
+      properties:
+        text:
+          type: string
+        variant:
+          type: string
+          enum: [primary, secondary, ghost]
+
+  responses:
+    Unauthorized:
+      description: No autorizado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Prohibido - Sin permisos suficientes
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: Error de validación de datos
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: false
+              error:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        path:
+                          type: array
+                          items:
+                            type: string
+                        message:
+                          type: string
+
+meta:
+  generated: $(date)
+  apiVersion: 1.0.0
