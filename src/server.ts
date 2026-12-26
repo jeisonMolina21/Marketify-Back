@@ -32,7 +32,7 @@ app.setErrorHandler((error, request, reply) => {
       success: false,
       error: {
         code: error.code,
-        message: error.message,
+        message: error instanceof Error ? error.message : String(error),
         details: error.details,
       },
     })
@@ -44,7 +44,7 @@ app.setErrorHandler((error, request, reply) => {
       success: false,
       error: {
         code: (error as { code?: string }).code ?? 'REQUEST_ERROR',
-        message: error.message,
+        message: error instanceof Error ? error.message : String(error),
       },
     })
   }
@@ -160,9 +160,12 @@ const start = async () => {
       await app.register(swaggerUi, { routePrefix: '/docs' })
     }
 
+    let stopWorker: (() => void) | null = null
+    app.addHook('onClose', async () => {
+      stopWorker?.()
+    })
     await app.listen({ port: env.port, host: env.host })
-    const stopWorker = startNotificationWorker()
-    app.addHook('onClose', async () => stopWorker())
+    stopWorker = startNotificationWorker()
     app.log.info(`Server listening on http://localhost:${env.port}`)
   } catch (err) {
     app.log.error(err)
