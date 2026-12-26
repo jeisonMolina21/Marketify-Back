@@ -3,7 +3,25 @@ dist/
 coverage/
 .env
 .env.*
+dev.env
 !.env.example
+*.db
+*.db-journal
+*.db.orig
 prisma/*.db
 prisma/*.db-journal
+*.orig
 *.log
+
+# Local ad-hoc admin/debug scripts
+create-admin.js
+create-admin.ps1
+create-superadmin.ts
+create-user-scrypt.js
+hash-pw.js
+init.sql
+insert-user.ps1
+list-users.js
+test-hash.mjs
+update-pw.js
+update-user.mjs
